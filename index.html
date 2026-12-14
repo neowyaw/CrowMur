@@ -279,6 +279,7 @@
         </div>
       </div>
       <div class="panel">
+        <div id="sendNote" style="display:none;background:var(--gold-soft);border:1.5px solid #f2d79a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px;font-weight:600"></div>
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
           <span id="leadCount" class="hint" style="margin:0"></span>
           <div class="row">
@@ -368,6 +369,7 @@
             <option value="America/New_York">US Eastern</option><option value="America/Chicago">US Central</option>
             <option value="America/Denver">US Mountain</option><option value="America/Los_Angeles">US Pacific</option>
             <option value="Europe/London">UK</option><option value="Australia/Sydney">Australia (Sydney)</option>
+            <option value="Asia/Dubai">UAE (Dubai)</option>
             <option value="Asia/Manila">Philippines</option>
           </select>
           <div class="row">
@@ -570,8 +572,17 @@ function renderLeads(){
   $('leadCount').textContent=S.stats.total+' leads'+(S.stats.total>1000?' (showing the newest 1,000)':'');
   $('leadRows').innerHTML=rows.map(l=>`<tr><td><input type="checkbox" class="sel" value="${esc(l.id)}" aria-label="Select ${esc(l.email)}"></td><td>${esc(l.email)}</td><td>${esc(l.company)}</td><td>${esc(l.first)}</td>
     <td class="st st-${esc(l.status.split(' ')[0])}">${esc(l.status)}${l.replyType&&l.status==='Replied'?', '+esc(l.replyType):''}</td><td>${esc(l.sentAt)}</td><td>${esc(l.notes)}</td></tr>`).join('')
-    || '<tr><td colspan="7" class="empty" style="text-align:center;padding:26px">Your flock is empty. Drop a file above to add leads.</td></tr>';
+    || `<tr><td colspan="7" class="empty" style="text-align:center;padding:26px">${
+        !S.leads.length ? 'Your flock is empty. Drop a file above to add leads.'
+        : f==='Sent' && !(S.stats.sent+S.stats.fu1+S.stats.done) ? 'Nothing has been sent yet.'
+        : 'No leads match this '+(q?'search':'status')+'. Choose "All statuses" to see every lead.'}</td></tr>`;
   $('selAll').checked=false;
+  const note=$('sendNote'), st=S.stats, waiting=st.queued;
+  let msg='';
+  if(st.total && !S.running) msg='Not sending yet. Go to the Nest tab and press Start sending. '+waiting+' leads are waiting.';
+  else if(st.total && waiting && !S.inWindow) msg='Sending is on, but it\'s outside your sending hours ('+fmtHour(S.settings.startHour)+' to '+fmtHour(S.settings.endHour)+', '+S.settings.timezone+'). It picks up then.';
+  else if(st.total && waiting && S.sentToday>=S.settings.dailyLimit) msg='Today\'s limit of '+S.settings.dailyLimit+' emails is reached. More go out tomorrow.';
+  note.textContent=msg; note.style.display=msg?'block':'none';
 }
 $('search').oninput=renderLeads; $('filter').onchange=renderLeads;
 $('selAll').onchange=e=>document.querySelectorAll('.sel').forEach(c=>c.checked=e.target.checked);
@@ -712,7 +723,7 @@ $('saveSettings').onclick=()=>{
 };
 
 /* ---------- campaign ---------- */
-$('startBtn').onclick=()=>call('startCampaign',[],s=>{load(s);toast('Sending started. The crow sends a few emails every 15 minutes during your sending hours.');},$('startBtn'));
+$('startBtn').onclick=()=>call('startCampaign',[],s=>{load(s);toast(s.inWindow?'Sending started. The first emails go out in about a minute, then a few every 15 minutes.':'Sending is on. Emails start at '+fmtHour(s.settings.startHour)+' ('+s.settings.timezone+').');},$('startBtn'));
 $('pauseBtn').onclick=()=>call('pauseCampaign',[],s=>{load(s);toast('Sending paused.');},$('pauseBtn'));
 $('refreshBtn').onclick=()=>call('refreshStatuses',[],load,$('refreshBtn'));
 
